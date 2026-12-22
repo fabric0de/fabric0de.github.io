@@ -1,0 +1,5 @@
+---
+import Layout from '../layouts/Layout.astro';import {t,type Locale} from '../i18n';
+const {lang='ko'}=Astro.props;const copy=t[lang as Locale];
+---
+<Layout title={copy.about} active="/about/"><section class="page-title"><span class="eyebrow">ABOUT / FABRIC0DE</span><h1 class="cipher-target">{copy.name}<span class="accent">.</span></h1><p class="cipher-target">{copy.aboutIntro}</p></section><div class="about-copy cipher-target">{copy.aboutCopy.map(p=><p>{p}</p>)}<h2>{copy.interestsHeading}</h2><div class="hero-tags">{['Node.js','NestJS','PostgreSQL','Redis','Open Source'].map(x=><span>{x}</span>)}</div><h2>{copy.linksHeading}</h2><p><a href="https://github.com/fabric0de">GitHub</a> · <a href="https://www.linkedin.com/in/junghyeonkim/">LinkedIn</a></p></div></Layout>

@@ -1,0 +1,41 @@
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build static blog
+        run: npm run build:pages
+        env:
+          PUBLIC_LAB_ORIGIN: ${{ vars.PUBLIC_LAB_ORIGIN || 'https://fabric0de-blog.junghyeonkim-dev.workers.dev' }}
+          PUBLIC_CONTENT_ORIGIN: ${{ vars.PUBLIC_CONTENT_ORIGIN || 'https://fabric0de-blog.junghyeonkim-dev.workers.dev' }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,7 @@
+---
+import aliases from '../legacy-routes.json';
+import {liveJournal} from '../journal-config';
+export function getStaticPaths(){if(liveJournal)return [];return Object.entries(aliases).map(([legacy,target])=>({params:{legacy},props:{target}}))}
+const {target}=Astro.props;
+---
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,follow"><meta http-equiv="refresh" content={`0;url=${target}`}><title>글 보관함으로 이동 | fabric0de</title></head><body><p>블로그의 글 보관함이 변경되었습니다. <a href={target}>글 목록으로 이동</a></p></body></html>

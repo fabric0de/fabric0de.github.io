@@ -1,0 +1,83 @@
+---
+import Layout from '../layouts/Layout.astro';
+import {t,localePath,type Locale} from '../i18n';
+import {contentOrigin} from '../journal-config';
+import {ui} from '../journal-client';
+const {lang='ko'}=Astro.props as {lang?:Locale};
+const copy=t[lang], labels=ui[lang];
+const nearby={ko:{other:'같은 글의 다른 언어',older:'이전 글',newer:'다음 글'},en:{other:'Available languages',older:'Older post',newer:'Newer post'},ja:{other:'記事の言語',older:'前の記事',newer:'次の記事'}}[lang];
+---
+<Layout title={copy.writing} noIndex={true} active="/writing/">
+<div class="reading-progress" aria-hidden="true"><span id="live-progress"></span></div>
+<div class="article-shell" id="live-article" data-api={contentOrigin} data-lang={lang}>
+ <article><a href={localePath('/writing/',lang)} class="back-link">{copy.allPosts}</a>
+ <p id="db-article-status" role="status">{labels.loading}</p><button id="db-article-retry" type="button" class="text-link" hidden>{labels.retry}</button>
+ <div id="db-article-main" hidden>
+ <header class="article-title"><div id="db-article-category" class="eyebrow"></div><h1 id="db-article-title"></h1><div class="article-meta" id="db-article-meta"></div><div id="db-article-locales" class="article-variants"><span class="variant-label">{nearby.other}</span><span id="db-article-language-links" class="article-variants"></span></div></header>
+ <details id="db-article-toc" class="mobile-toc article-toc" hidden><summary>{copy.onThisPage}</summary><nav class="article-toc-links" aria-label={copy.onThisPage}></nav></details>
+ <div class="prose" id="db-article-content"></div>
+ <nav id="db-adjacent" class="article-neighbors" data-older={nearby.older} data-newer={nearby.newer} aria-label={copy.allPosts} hidden></nav>
+ <section class="related-posts" id="db-article-related" hidden><h2>{labels.related}</h2><ul></ul></section>
+ </div></article>
+</div>
+<dialog class="image-dialog" id="db-image-dialog" aria-label={labels.open}><button class="image-close" type="button" aria-label={labels.close}>×</button><img alt=""/><p></p></dialog>
+<script>
+import {el,ui,langLabel,readUrl,formatDate,preferredEntries,loadContent,ContentError,type Entry,type Lang} from '../journal-client';
+import {cats,localePath} from '../i18n';
+const root=document.querySelector<HTMLElement>('#live-article')!;
+const lang=root.dataset.lang as Lang, api=root.dataset.api||'', labels=ui[lang];const slug=new URLSearchParams(location.search).get('slug')||'';
+const nodes=(id:string)=>document.getElementById(id)!;
+const main=nodes('db-article-main'),status=nodes('db-article-status'),retry=nodes('db-article-retry'),prose=nodes('db-article-content'),bar=nodes('live-progress');
+const dialog=nodes('db-image-dialog') as HTMLDialogElement;const big=dialog.querySelector('img')!, caption=dialog.querySelector('p')!;
+let focusAnchor:HTMLButtonElement|null=null;
+dialog.querySelector('button')?.addEventListener('click',()=>dialog.close());
+dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+dialog.addEventListener('close',()=>{big.removeAttribute('src');focusAnchor?.focus({preventScroll:true})});
+function track(){const rect=prose.getBoundingClientRect();bar.style.transform='scaleX('+Math.max(0,Math.min(1,(innerHeight-rect.top)/Math.max(rect.height,1)))+')'}
+window.addEventListener('scroll',track,{passive:true});window.addEventListener('resize',track,{passive:true});
+function enhance(){
+ const toc=nodes('db-article-toc'), nav=toc.querySelector('nav')!, headings=[...prose.querySelectorAll('h1,h2,h3,h4')];
+ nav.replaceChildren(...headings.map((h,i)=>{h.id='section-'+(i+1);const a=el('a',h.tagName==='H3'?'toc-indent':h.tagName==='H4'?'toc-indent-deep':'',h.textContent||'');a.href='#'+h.id;return a}));toc.hidden=!headings.length;
+ for(const pre of prose.querySelectorAll('pre')){
+  const code=pre.querySelector('code');if(!code)continue;
+  const copy=el('button','copy-code',labels.copy);copy.type='button';
+  const group=el('div','code-block'), tools=el('div','code-toolbar');const codeLang=[...code.classList].find(x=>x.startsWith('language-'))?.slice(9)||'text';tools.append(el('span','',codeLang),copy);pre.tabIndex=0;pre.before(group);group.append(tools,pre);
+  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent||'');copy.textContent=labels.copied;setTimeout(()=>copy.textContent=labels.copy,1400)}catch{copy.textContent=labels.copy}});
+ }
+ for(const img of prose.querySelectorAll('img')){
+  if(img.closest('a'))continue;img.loading='lazy';img.decoding='async';
+  const zoom=el('button','image-zoom');zoom.type='button';zoom.setAttribute('aria-label',labels.open+(img.alt?' · '+img.alt:''));img.before(zoom);zoom.append(img);
+  zoom.addEventListener('click',()=>{focusAnchor=zoom;big.src=img.currentSrc||img.src;big.alt=img.alt;caption.textContent=img.alt;dialog.showModal()});
+ }
+}
+type Article=Entry&{html:string;available_languages:Lang[]};
+async function refresh(){
+ main.hidden=true;status.hidden=false;status.textContent=labels.loading;retry.hidden=true;
+ if(!slug){status.textContent=labels.gone;return}
+ try{
+  const post=await loadContent<Article>(api,'/api/post?'+new URLSearchParams({slug,lang}));
+  const languages=nodes('db-article-language-links');nodes('db-article-locales').hidden=post.available_languages.length<2;languages.replaceChildren(...post.available_languages.map(l=>{
+   const a=el('a','',langLabel[l]);a.href=readUrl(slug,l);a.hreflang=l;if(l===post.lang)a.setAttribute('aria-current','page');return a;
+  }));
+  for(const a of document.querySelectorAll<HTMLAnchorElement>('.lang-selector a'))if(a.hreflang){const to=a.hreflang as Lang;a.href=post.available_languages.includes(to)?readUrl(slug,to):localePath('/writing/',to);}
+  nodes('db-article-title').textContent=post.title;
+  nodes('db-article-category').textContent=cats(post.categories,lang).join(' · ');
+  const time=el('time','',formatDate(post.published_at));time.dateTime=post.published_at;
+  nodes('db-article-meta').replaceChildren(time,document.createTextNode(' · '+labels.mins(post.reading_minutes)+(post.lang!==lang?' · '+langLabel[post.lang]:'')));
+  // Only the server's Markdown renderer supplies HTML. It discards embedded HTML and unsafe URL schemes.
+  prose.lang=post.lang;prose.innerHTML=post.html;
+  enhance();document.title=post.title+' | fabric0de';main.hidden=false;status.hidden=true;track();
+  if(location.hash){const id=location.hash.slice(1);if(/^section-\d+$/.test(id))document.getElementById(id)?.scrollIntoView()}
+  void loadContent<Entry[]>(api,'/api/posts').then(entries=>{
+   const section=nodes('db-article-related');
+   const preferred=preferredEntries(entries,lang), i=preferred.findIndex(p=>p.slug===slug), neighbors=nodes('db-adjacent');
+   const adjacent=(p:Entry|undefined,type:'older'|'newer')=>{if(!p)return [];const a=el('a','adjacent-post '+(type==='newer'?'next-post':''));a.href=readUrl(p.slug,p.lang);a.rel=type==='older'?'prev':'next';a.append(el('span','',neighbors.dataset[type]||''),el('strong','',p.title));return [a]};
+   if(i>=0){neighbors.replaceChildren(...adjacent(preferred[i+1],'older'),...adjacent(preferred[i-1],'newer'));neighbors.hidden=!neighbors.children.length;}
+   const list=preferred.filter(p=>p.slug!==slug&&p.categories.some(c=>post.categories.includes(c))).slice(0,3);
+   section.querySelector('ul')!.replaceChildren(...list.map(p=>{const li=el('li'),a=el('a','',p.title);a.href=readUrl(p.slug,p.lang);li.append(a);return li}));section.hidden=!list.length;
+  }).catch(()=>{});
+ }catch(e){const missing=e instanceof ContentError&&e.status===404;status.textContent=missing?labels.gone:labels.error;retry.hidden=missing;}
+}
+retry.addEventListener('click',refresh);void refresh();
+</script>
+</Layout>

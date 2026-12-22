@@ -1,0 +1,70 @@
+---
+import {render} from 'astro:content';import Layout from '../layouts/Layout.astro';import {formatDate,description,postUrl,listPosts,readingMinutes} from '../lib';import {t,cats,localePath,type Locale} from '../i18n';
+const {post}=Astro.props;const lang=post.data.lang as Locale;const copy=t[lang];const {Content,headings}=await render(post);
+const posts=await listPosts(lang);const index=posts.findIndex(p=>p.data.slug===post.data.slug);
+const older=index>=0?posts[index+1]:undefined;const newer=index>0?posts[index-1]:undefined;
+const labels={
+ko:{read:'약 '+readingMinutes(post.body)+'분 읽기',original:'티스토리 원문',historical:'작성 당시의 기록입니다. 라이브러리 버전과 설정은 현재와 다를 수 있습니다.',copy:'복사',copied:'복사됨',copyFail:'복사 실패',older:'이전 글',newer:'다음 글',related:'글 더 읽기'},
+en:{read:'~'+readingMinutes(post.body)+' min read',original:'Tistory original',historical:'Archived as originally written. Library versions and settings may have changed.',copy:'Copy',copied:'Copied',copyFail:'Copy failed',older:'Older post',newer:'Newer post',related:'Continue reading'},
+ja:{read:'約'+readingMinutes(post.body)+'分で読めます',original:'Tistory の原文',historical:'執筆時点の記録です。ライブラリのバージョンや設定は現在と異なる場合があります。',copy:'コピー',copied:'コピー済み',copyFail:'コピー失敗',older:'前の記事',newer:'次の記事',related:'記事をもっと読む'}
+}[lang];
+const related=posts.filter(p=>p.data.slug!==post.data.slug&&p.data.slug!==older?.data.slug&&p.data.slug!==newer?.data.slug).map(p=>({p,score:p.data.tags.filter(tag=>post.data.tags.some(t=>t.toLowerCase()===tag.toLowerCase())).length*3+p.data.categories.filter(cat=>post.data.categories.includes(cat)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.p.data.date.valueOf()-a.p.data.date.valueOf()).slice(0,3).map(x=>x.p);
+const zoomLabels={ko:{open:'이미지 확대',close:'이미지 닫기',related:'관련 글',scroll:'코드 — 가로 스크롤'},en:{open:'Enlarge image',close:'Close image',related:'Related posts',scroll:'Code — horizontal scroll'},ja:{open:'画像を拡大',close:'画像を閉じる',related:'関連記事',scroll:'コード — 横スクロール'}}[lang];
+import sharedImages from '../share-images.json';
+const shareFilename='/assets/share/'+post.data.slug+'.'+lang+'.png';
+const tocHeadings=headings.filter(h=>h.depth<=4);
+---
+<Layout title={post.data.title} description={description(post.body)} active="/writing/" image={sharedImages.includes(shareFilename)?shareFilename:undefined} imageAlt={post.data.title} articleDate={post.data.date.toISOString()}>
+<div class="reading-progress" aria-hidden="true"><span id="reading-progress"></span></div>
+<div class="article-shell"><article><a class="back-link" href={localePath('/writing/',lang)}>{copy.allPosts}</a>
+<header class="article-title"><div class="eyebrow">{cats(post.data.categories,lang).join(' · ')}</div><h1 class="cipher-target">{post.data.title}</h1><div class="article-meta"><time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time><span>·</span><span>{labels.read}</span>{lang!=='ko'&&<><span>·</span><span>{copy.translated}</span></>}</div>
+<div class="hero-tags">{post.data.tags.map((tag:string)=><span>{tag}</span>)}</div>
+{post.data.sourceUrl?<p class="translation-caption"><a href={post.data.sourceUrl}>{labels.original}</a> · {labels.historical}</p>:lang!=='ko'?<p class="translation-caption"><a href={postUrl(post.data.slug,'ko')}>{copy.koreanOnly}</a> · {copy.translated}</p>:<p class="translation-caption">{labels.historical}</p>}</header>
+{tocHeadings.length>0&&<details class="mobile-toc article-toc"><summary>{copy.onThisPage}<span>{tocHeadings.length}</span></summary><nav class="article-toc-links" aria-label={copy.onThisPage}>{tocHeadings.map(h=><a class:list={[h.depth===3&&'toc-indent',h.depth===4&&'toc-indent-deep']} href={'#'+h.slug}>{h.text}</a>)}</nav></details>}
+<div class="prose cipher-target" id="article-prose" data-copy={labels.copy} data-copied={labels.copied} data-copy-fail={labels.copyFail} data-zoom={zoomLabels.open} data-scroll={zoomLabels.scroll}><Content/></div>
+<dialog class="image-dialog" id="image-dialog" aria-label={zoomLabels.open}><button class="image-close" type="button" aria-label={zoomLabels.close}>×</button><img id="zoomed-image" alt=""><p id="zoom-caption"></p></dialog>
+<nav class="article-navigation" aria-label={labels.related}>
+{older&&<a class="adjacent-post" href={postUrl(older.data.slug,older.data.lang)} rel="prev"><span>{labels.older}</span><strong>{older.data.title}</strong>{older.data.lang!==lang&&<small>{copy.koreanOnly}</small>}</a>}
+{newer&&<a class="adjacent-post next-post" href={postUrl(newer.data.slug,newer.data.lang)} rel="next"><span>{labels.newer}</span><strong>{newer.data.title}</strong>{newer.data.lang!==lang&&<small>{copy.koreanOnly}</small>}</a>}
+</nav>
+{related.length>0&&<section class="related-posts"><h2>{zoomLabels.related}</h2><ul>{related.map(p=><li><a href={postUrl(p.data.slug,p.data.lang)}>{p.data.title}</a>{p.data.lang!==lang&&<small>{copy.koreanOnly}</small>}</li>)}</ul></section>}
+</article></div>
+<script>
+const prose=document.querySelector<HTMLElement>('#article-prose');
+if(prose){
+ const bar=document.querySelector<HTMLElement>('#reading-progress');let frame=0;
+ function updateProgress(){frame=0;const bounds=prose!.getBoundingClientRect();const span=Math.max(1,bounds.height);const progress=Math.max(0,Math.min(1,(window.innerHeight-bounds.top)/span));if(bar)bar.style.transform='scaleX('+progress+')'}
+ function scheduleProgress(){if(!frame)frame=requestAnimationFrame(updateProgress)}
+ window.addEventListener('scroll',scheduleProgress,{passive:true});window.addEventListener('resize',scheduleProgress,{passive:true});new ResizeObserver(scheduleProgress).observe(prose);scheduleProgress();
+ const dialog=document.querySelector<HTMLDialogElement>('#image-dialog');const zoomed=document.querySelector<HTMLImageElement>('#zoomed-image');const caption=document.querySelector<HTMLElement>('#zoom-caption');let origin:HTMLButtonElement|undefined;
+ dialog?.querySelector<HTMLButtonElement>('.image-close')?.addEventListener('click',()=>dialog.close());dialog?.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog?.addEventListener('close',()=>{zoomed?.removeAttribute('src');origin?.focus({preventScroll:true})});
+ if(dialog&&zoomed&&caption)for(const img of prose.querySelectorAll<HTMLImageElement>('img')){
+  if(img.closest('a,button'))continue;
+  const button=document.createElement('button');button.type='button';button.className='image-zoom cipher-ignore';button.setAttribute('aria-label',(prose.dataset.zoom||'Enlarge image')+(img.alt?' · '+img.alt:''));img.before(button);button.append(img);
+  button.addEventListener('click',()=>{origin=button;zoomed.src=img.currentSrc||img.src;zoomed.alt=img.alt;caption.textContent=img.alt;dialog.showModal()});
+ }
+ for(const pre of prose.querySelectorAll('pre')){
+  const code=pre.querySelector('code');if(!code)continue;
+  const wrapper=document.createElement('div');wrapper.className='code-block';
+  const bar=document.createElement('div');bar.className='code-toolbar cipher-ignore';
+  const langLabel=document.createElement('span');
+  langLabel.textContent=pre.getAttribute('data-language')||code.className.replace(/^language-/,'')||'code';
+  const button=document.createElement('button');button.type='button';button.textContent=prose.dataset.copy||'Copy';button.className='copy-code';button.setAttribute('aria-label',button.textContent+' · '+langLabel.textContent);
+  const feedback=document.createElement('span');feedback.className='visually-hidden';feedback.setAttribute('role','status');
+  let reset:number|undefined;
+  button.addEventListener('click',async()=>{
+   let ok=false;
+   try{await navigator.clipboard.writeText(code.textContent||'');ok=true}catch{}
+   const message=ok?prose.dataset.copied||'Copied':prose.dataset.copyFail||'Copy failed';
+   button.textContent=message;feedback.textContent=message;
+   if(reset!==undefined)window.clearTimeout(reset);
+   reset=window.setTimeout(()=>{button.textContent=prose.dataset.copy||'Copy';feedback.textContent=''},1600);
+  });
+  bar.append(langLabel,button,feedback);
+  pre.parentNode?.insertBefore(wrapper,pre);wrapper.append(bar,pre);
+  const checkOverflow=()=>{if(pre.scrollWidth>pre.clientWidth+2){pre.tabIndex=0;pre.setAttribute('aria-label',prose.dataset.scroll||'Code — horizontal scroll')}else{pre.removeAttribute('tabindex');pre.removeAttribute('aria-label')}};
+  new ResizeObserver(checkOverflow).observe(pre);checkOverflow();
+ }
+}
+</script>
+</Layout>

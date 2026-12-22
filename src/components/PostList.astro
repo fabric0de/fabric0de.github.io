@@ -1,0 +1,15 @@
+---
+import {formatDate,postUrl,description,postYear,readingMinutes} from '../lib';
+import {t,cats,type Locale} from '../i18n';
+const {posts,full=false,lang='ko'}=Astro.props;const copy=t[lang as Locale];
+const groups=new Map<string,typeof posts>();
+for(const post of posts){const year=postYear(post.data.date);if(!groups.has(year))groups.set(year,[]);groups.get(year)!.push(post)}
+const readLabel=(n:number)=>({ko:'약 '+n+'분',en:'~'+n+' min read',ja:'約'+n+'分'}[lang as Locale]);
+---
+<div class="post-list grouped-post-list" id={full?'post-list':undefined}>
+{[...groups].map(([year,group])=><section class="post-year-group" aria-label={year}>
+<h3 class="post-year-heading">{year}<span class="year-count">{group.length}</span></h3>
+<div class="year-posts">{group.map((p:any)=><article class="post-row" data-search={[p.data.title,...p.data.tags,...p.data.categories,full?p.body:''].join(' ').toLowerCase()} data-categories={p.data.categories.join('|')} data-tags={p.data.tags.join('|')} data-post-lang={p.data.lang} data-post-id={p.data.slug+':'+p.data.lang}>
+<div class="post-date"><time datetime={p.data.date.toISOString()}>{formatDate(p.data.date).slice(5)}</time></div>
+<div class="post-main cipher-target"><div class="post-kicker">{cats(p.data.categories,lang).join(' · ')}</div><h4><a aria-label={p.data.title} lang={p.data.lang} href={postUrl(p.data.slug,p.data.lang)}>{p.data.title}</a>{p.data.lang!==lang&&<span class="language-badge">{copy.koreanOnly}</span>}</h4>{full&&<p>{description(p.body)}{(p.body?.length||0)>150?'…':''}</p>}</div><span class="post-tag">{readLabel(readingMinutes(p.body))}</span></article>)}</div></section>)}
+</div>

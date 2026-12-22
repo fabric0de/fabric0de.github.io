@@ -1,0 +1,97 @@
+---
+import {contentOrigin} from '../journal-config';
+import {ui,langLabel,type Lang} from '../journal-client';
+import {t} from '../i18n';
+const {lang='ko',full=false}=Astro.props as {lang?:Lang;full?:boolean};
+const copy=t[lang],labels=ui[lang];
+const resetLabel={ko:'필터 초기화',en:'Reset filters',ja:'絞り込みを解除'}[lang];
+---
+<div data-journal data-journal-origin={contentOrigin} data-journal-lang={lang} data-journal-full={full?'yes':'no'}>
+{full&&<div class="search-box" data-filters hidden><div class="journal-search-label"><label for="live-search">{copy.browse}</label><button type="button" class="journal-clear" data-live-reset hidden>{resetLabel}</button></div><input id="live-search" type="search" autocomplete="off" placeholder={{ko:'제목, 요약, 태그로 검색',en:'Search titles, excerpts, or tags',ja:'タイトル・概要・タグから検索'}[lang]}/><div class="filters" data-category-filters></div><div class="archive-tools"><label for="live-tag">{labels.tag}<select id="live-tag"><option value="">{copy.all}</option></select></label><label for="live-language">{labels.language}<select id="live-language"><option value="preferred">{labels.preferred}</option><option value="all">{labels.allLang}</option>{Object.entries(langLabel).map(([id,name])=><option value={id}>{name}</option>)}</select></label></div></div>}
+<p data-live-status class="result-count" role="status">{labels.loading}</p>
+<button data-live-retry type="button" class="text-link" hidden>{labels.retry}</button>
+<div class="post-list grouped-post-list" data-live-rows></div>
+<noscript><p>{labels.error}</p></noscript>
+</div>
+<script>
+import {cats,t} from '../i18n';
+import {el,ui,langLabel,readUrl,formatDate,preferredEntries,loadContent,type Entry,type Lang} from '../journal-client';
+for(const root of document.querySelectorAll<HTMLElement>('[data-journal]')){
+ if(root.dataset.ready)continue;
+ root.dataset.ready='true';
+ const lang=root.dataset.journalLang as Lang;const labels=ui[lang];const full=root.dataset.journalFull==='yes';
+ const rows=root.querySelector<HTMLElement>('[data-live-rows]')!, status=root.querySelector<HTMLElement>('[data-live-status]')!, retry=root.querySelector<HTMLButtonElement>('[data-live-retry]')!;
+ const filter=root.querySelector<HTMLElement>('[data-filters]'), search=root.querySelector<HTMLInputElement>('#live-search'), language=root.querySelector<HTMLSelectElement>('#live-language'), tag=root.querySelector<HTMLSelectElement>('#live-tag'), groups=root.querySelector<HTMLElement>('[data-category-filters]');
+ const reset=root.querySelector<HTMLButtonElement>('[data-live-reset]');
+ const state=new URLSearchParams(location.search);
+ let all:Entry[]=[], category=full?state.get('category')||'':'';
+ const sync=()=>{
+  if(!full)return;const url=new URL(location.href);
+  const values:Record<string,string|undefined>={q:search?.value.trim(),category,tag:tag?.value,lang:language?.value==='preferred'?'':language?.value};
+  for(const [k,v] of Object.entries(values))v?url.searchParams.set(k,v):url.searchParams.delete(k);
+  if(url.href!==location.href)history.replaceState(history.state,'',url.href);
+  if(reset)reset.hidden=!Object.values(values).some(Boolean);
+ };
+ const updateFilters=()=>{for(const b of groups?.querySelectorAll<HTMLButtonElement>('button')||[]){const active=b.dataset.category===category;b.classList.toggle('current',active);b.setAttribute('aria-pressed',String(active))}};
+ const key=(p:Entry)=>[p.title,...p.categories,...cats(p.categories,lang),...p.tags,p.excerpt].join(' ').toLocaleLowerCase();
+ function show(){
+  const languageMode=language?.value||'preferred';
+  const entries=languageMode==='preferred'?preferredEntries(all,lang):languageMode==='all'?all:all.filter(p=>p.lang===languageMode);
+  const q=(search?.value||'').trim().toLocaleLowerCase();
+  const matches=entries.filter(p=>(!category||p.categories.includes(category))&&(!tag?.value||p.tags.includes(tag.value))&&(!q||key(p).includes(q)));
+  const list=full?matches:matches.slice(0,7);
+  const total=document.querySelector<HTMLElement>('[data-home-post-count]');if(total)total.textContent=String(preferredEntries(all,lang).length);
+  sync();status.textContent=list.length?(full?labels.count(matches.length):''):all.length?labels.noMatch:labels.empty;
+  status.hidden=!!list.length&&!full;
+  const fragment=document.createDocumentFragment(), years=new Map<string,{heading:HTMLElement;list:HTMLElement;count:HTMLElement}>();
+  for(const p of list){
+   const date=formatDate(p.published_at), year=date.slice(0,4);
+   if(!years.has(year)){const sec=el('section','post-year-group');const h=el('h3','post-year-heading',year),count=el('span','year-count','0'), children=el('div','year-posts');h.append(count);sec.setAttribute('aria-label',year);sec.append(h,children);fragment.append(sec);years.set(year,{heading:h,list:children,count})}
+   const group=years.get(year)!;group.count.textContent=String(Number(group.count.textContent)+1);
+   const row=el('article','post-row');row.lang=p.lang;
+   const time=el('time','',date.slice(5).replace('-','.'));time.dateTime=p.published_at;
+   const day=el('div','post-date');day.append(time);
+   const main=el('div','post-main'), heading=el('h4'), link=el('a','',p.title);link.href=readUrl(p.slug,p.lang);
+   heading.append(link);
+   if(p.lang!==lang)heading.append(el('span','language-badge',p.lang==='ko'?labels.fallback:langLabel[p.lang]));
+   main.append(el('div','post-kicker',cats(p.categories,lang).join(' · ')),heading);
+   if(full&&p.excerpt)main.append(el('p','',p.excerpt));
+   if(full&&languageMode!=='all'){
+    const translations=all.filter(other=>other.slug===p.slug);
+    if(translations.length>1){
+     const variants=el('div','post-variants');
+     for(const l of ['ko','en','ja'] as Lang[])if(translations.some(t=>t.lang===l)){
+      const a=el('a','',l.toUpperCase());a.href=readUrl(p.slug,l);a.hreflang=l;a.title=langLabel[l];a.setAttribute('aria-label',p.title+' · '+langLabel[l]);if(l===p.lang)a.setAttribute('aria-current','true');variants.append(a);
+     }
+     main.append(variants);
+    }
+   }
+   row.append(day,main,el('span','post-tag',labels.mins(p.reading_minutes||1)));group.list.append(row);
+  }
+  rows.replaceChildren(fragment);
+ }
+ async function refresh(){
+  retry.hidden=true;status.hidden=false;status.textContent=labels.loading;
+  try{
+   all=await loadContent<Entry[]>(root.dataset.journalOrigin||'','/api/posts');
+   if(!Array.isArray(all))throw Error('Invalid response');
+   if(filter)filter.hidden=all.length===0;
+   if(groups){
+    groups.replaceChildren(...['',...new Set(all.flatMap(p=>p.categories))].sort().map(c=>{
+     const b=el('button','filter',c?cats([c],lang)[0]:t[lang].all);b.type='button';b.dataset.category=c;
+     b.addEventListener('click',()=>{category=c;updateFilters();show()});return b;
+    }));
+   }
+   if(!all.some(p=>p.categories.includes(category)))category='';
+   updateFilters();
+   if(tag){const wanted=state.get('tag')||'';tag.replaceChildren(new Option(t[lang].all,''),...[...new Set(all.flatMap(p=>p.tags))].sort().map(v=>new Option(v,v)));if([...tag.options].some(x=>x.value===wanted))tag.value=wanted}
+   show();
+  }catch{status.textContent=labels.error;retry.hidden=false}
+ }
+ if(search)search.value=state.get('q')||'';
+ if(language&&['ko','en','ja','all'].includes(state.get('lang')||''))language.value=state.get('lang')!;
+ reset?.addEventListener('click',()=>{category='';if(search)search.value='';if(tag)tag.value='';if(language)language.value='preferred';updateFilters();show();search?.focus()});
+ search?.addEventListener('input',show);language?.addEventListener('change',show);tag?.addEventListener('change',show);retry.addEventListener('click',refresh);
+ void refresh();
+}
+</script>

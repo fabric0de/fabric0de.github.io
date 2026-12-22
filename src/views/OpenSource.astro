@@ -1,0 +1,5 @@
+---
+import Layout from '../layouts/Layout.astro';import Contributions from '../components/Contributions.astro';import {t,type Locale} from '../i18n';
+const {lang='ko'}=Astro.props;const copy=t[lang as Locale];
+---
+<Layout title={copy.oss} active="/open-source/"><section class="page-title"><span class="eyebrow">PUBLIC WORK</span><h1 class="cipher-target">{copy.oss}<span class="accent">.</span></h1><p class="cipher-target">{copy.ossIntro}</p></section><Contributions lang={lang}/><a class="text-link separate" href="https://github.com/fabric0de">GitHub</a></Layout>
