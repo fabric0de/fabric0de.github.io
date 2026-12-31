@@ -5,7 +5,7 @@ import {contentOrigin} from '../journal-config';
 import {ui} from '../journal-client';
 const {lang='ko'}=Astro.props as {lang?:Locale};
 const copy=t[lang], labels=ui[lang];
-const nearby={ko:{other:'같은 글의 다른 언어',older:'이전 글',newer:'다음 글'},en:{other:'Available languages',older:'Older post',newer:'Newer post'},ja:{other:'記事の言語',older:'前の記事',newer:'次の記事'}}[lang];
+const nearby={ko:{older:'이전 글',newer:'다음 글'},en:{older:'Older post',newer:'Newer post'},ja:{older:'前の記事',newer:'次の記事'}}[lang];
 ---
 <Layout title={copy.writing} noIndex={true} active="/writing/">
 <div class="reading-progress" aria-hidden="true"><span id="live-progress"></span></div>
@@ -13,7 +13,7 @@ const nearby={ko:{other:'같은 글의 다른 언어',older:'이전 글',newer:'
  <article><a href={localePath('/writing/',lang)} class="back-link">{copy.allPosts}</a>
  <p id="db-article-status" role="status">{labels.loading}</p><button id="db-article-retry" type="button" class="text-link" hidden>{labels.retry}</button>
  <div id="db-article-main" hidden>
- <header class="article-title"><div id="db-article-category" class="eyebrow"></div><h1 id="db-article-title"></h1><div class="article-meta" id="db-article-meta"></div><div id="db-article-locales" class="article-variants"><span class="variant-label">{nearby.other}</span><span id="db-article-language-links" class="article-variants"></span></div></header>
+ <header class="article-title"><div id="db-article-category" class="eyebrow"></div><h1 id="db-article-title"></h1><div class="article-meta" id="db-article-meta"></div></header>
  <details id="db-article-toc" class="mobile-toc article-toc" hidden><summary>{copy.onThisPage}</summary><nav class="article-toc-links" aria-label={copy.onThisPage}></nav></details>
  <div class="prose" id="db-article-content"></div>
  <nav id="db-adjacent" class="article-neighbors" data-older={nearby.older} data-newer={nearby.newer} aria-label={copy.allPosts} hidden></nav>
@@ -26,6 +26,7 @@ import {el,ui,langLabel,readUrl,formatDate,preferredEntries,loadContent,ContentE
 import {cats,localePath} from '../i18n';
 const root=document.querySelector<HTMLElement>('#live-article')!;
 const lang=root.dataset.lang as Lang, api=root.dataset.api||'', labels=ui[lang];const slug=new URLSearchParams(location.search).get('slug')||'';
+if(slug)for(const a of document.querySelectorAll<HTMLAnchorElement>('.lang-selector a'))if(a.hreflang)a.href=readUrl(slug,a.hreflang as Lang);
 const nodes=(id:string)=>document.getElementById(id)!;
 const main=nodes('db-article-main'),status=nodes('db-article-status'),retry=nodes('db-article-retry'),prose=nodes('db-article-content'),bar=nodes('live-progress');
 const dialog=nodes('db-image-dialog') as HTMLDialogElement;const big=dialog.querySelector('img')!, caption=dialog.querySelector('p')!;
@@ -33,7 +34,7 @@ let focusAnchor:HTMLButtonElement|null=null;
 dialog.querySelector('button')?.addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
 dialog.addEventListener('close',()=>{big.removeAttribute('src');focusAnchor?.focus({preventScroll:true})});
-function track(){const rect=prose.getBoundingClientRect();bar.style.transform='scaleX('+Math.max(0,Math.min(1,(innerHeight-rect.top)/Math.max(rect.height,1)))+')'}
+function track(){const rect=prose.getBoundingClientRect(), start=scrollY+rect.top, distance=Math.max(1,rect.height-innerHeight);const progress=rect.height<=innerHeight?(scrollY>=start?1:0):Math.max(0,Math.min(1,(scrollY-start)/distance));bar.style.transform='scaleX('+progress+')'}
 window.addEventListener('scroll',track,{passive:true});window.addEventListener('resize',track,{passive:true});
 function enhance(){
  const toc=nodes('db-article-toc'), nav=toc.querySelector('nav')!, headings=[...prose.querySelectorAll('h1,h2,h3,h4')];
@@ -56,9 +57,6 @@ async function refresh(){
  if(!slug){status.textContent=labels.gone;return}
  try{
   const post=await loadContent<Article>(api,'/api/post?'+new URLSearchParams({slug,lang}));
-  const languages=nodes('db-article-language-links');nodes('db-article-locales').hidden=post.available_languages.length<2;languages.replaceChildren(...post.available_languages.map(l=>{
-   const a=el('a','',langLabel[l]);a.href=readUrl(slug,l);a.hreflang=l;if(l===post.lang)a.setAttribute('aria-current','page');return a;
-  }));
   for(const a of document.querySelectorAll<HTMLAnchorElement>('.lang-selector a'))if(a.hreflang){const to=a.hreflang as Lang;a.href=post.available_languages.includes(to)?readUrl(slug,to):localePath('/writing/',to);}
   nodes('db-article-title').textContent=post.title;
   nodes('db-article-category').textContent=cats(post.categories,lang).join(' · ');

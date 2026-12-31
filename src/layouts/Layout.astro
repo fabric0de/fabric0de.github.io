@@ -1,17 +1,25 @@
 ---
 import '../styles/global.css';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '@fontsource-variable/noto-sans-jp';
+import '../styles/design-system.css';
+import '../styles/index-layout.css';
 import {feedUrl} from '../journal-config';
-import SecretSpace from '../components/SecretSpace.astro';
+import {resumeLabels} from '../resume';
 import {t,locales,localePath,getLang,altPath,withoutLang,type Locale} from '../i18n';
 const lang:Locale=getLang(Astro.url);const copy=t[lang];
 const { title='fabric0de', description=copy.siteDesc, active='', image='/assets/share/default.png', imageAlt='fabric0de · DEV LOGBOOK', articleDate, noIndex=false, hideLanguages=false }=Astro.props;
 const links=['/writing/','/open-source/','/projects/','/about/'].map((p,i)=>[copy.nav[i],p]).filter(([,path])=>path!=='/projects/');
+links.unshift([copy.home,'/']);links.push([resumeLabels[lang].language,'/resume/']);
+const currentActive=active || (withoutLang(Astro.url.pathname)==='/'?'/':'');
 ---
 <!doctype html>
 <html lang={lang}>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content={description}><meta name="theme-color" content="#faf9f7">
+<meta name="description" content={description}><meta name="theme-color" content="#faf8f4">
 <title>{title==='fabric0de'?'fabric0de — '+copy.siteDesc:title+' | fabric0de'}</title>
 <link rel="canonical" href={new URL(Astro.url.pathname,Astro.site)}><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/share/apple-touch-icon.png">
 {noIndex&&<meta name="robots" content="noindex,follow">}
@@ -23,22 +31,30 @@ const links=['/writing/','/open-source/','/projects/','/about/'].map((p,i)=>[cop
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content={new URL(image,Astro.site)}><meta name="twitter:image:alt" content={imageAlt}>
 {articleDate&&<meta property="article:published_time" content={articleDate}>}
 <script is:inline>
-try{const choice=localStorage.getItem('theme');document.documentElement.dataset.theme=choice || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}
+try{const choice=localStorage.getItem('theme');document.documentElement.dataset.theme=choice || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.querySelector('meta[name=theme-color]')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#191917':'#faf8f4')}catch{}
 </script>
 </head>
 <body>
 <a class="skip" href="#content">{copy.skip}</a>
+<div class="site-frame">
 <header class="header"><div class="wrap nav">
-<div class="brand"><a class="brand-home" href={localePath('/',lang)} aria-label={'fabric0de · '+copy.home}></a><span aria-hidden="true">fabric</span><button class="brand-secret" id="secret-open" type="button" aria-haspopup="dialog" aria-controls="secret-space" aria-label={{ko:"숨겨진 공간 열기",en:"Open hidden space",ja:"隠しスペースを開く"}[lang]} title={{ko:"0",en:"0",ja:"0"}[lang]}>0</button><span aria-hidden="true">de<span class="accent">.</span></span></div>
-<nav aria-label={{ko:"주 메뉴",en:"Main navigation",ja:"メインナビゲーション"}[lang]}>{links.map(([label,href])=><a class:list={[active===href&&'selected']} aria-current={active===href?'page':undefined} href={localePath(href,lang)}>{label}</a>)}</nav>
-<div class="nav-tools">{!hideLanguages&&<div class="lang-selector" aria-label="Language">{locales.map(l=><a lang={l} hreflang={l} href={altPath(Astro.url.pathname,l)} aria-current={lang===l?'true':undefined} title={{ko:'한국어',en:'English',ja:'日本語'}[l]}>{l.toUpperCase()}</a>)}</div>}<button id="theme" type="button" class="icon-button" aria-label={copy.theme} title={copy.theme}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg></button><a class="github" href="https://github.com/fabric0de" aria-label={{ko:"GitHub 프로필",en:"GitHub profile",ja:"GitHub プロフィール"}[lang]}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.53 9.53 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.33 4.69-4.56 4.94.36.31.68.92.68 1.86v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg></a></div>
+<a class="brand" href={localePath('/',lang)} aria-label={'fabric0de · '+copy.home}>fabric<span class="brand-zero">0</span>de<span class="brand-dot">.</span></a>
+<nav aria-label={{ko:"주 메뉴",en:"Main navigation",ja:"メインナビゲーション"}[lang]}>{links.map(([label,href])=><a class:list={[currentActive===href&&'selected']} aria-current={currentActive===href?'page':undefined} href={localePath(href,lang)}>{label}</a>)}</nav>
+<div class="rail-links"><a href="https://github.com/fabric0de">GitHub <span aria-hidden="true">↗</span></a><a href={feedUrl(lang)}>RSS <span aria-hidden="true">↗</span></a></div>
+<div class="nav-tools">{!hideLanguages&&<div class="lang-selector" aria-label="Language">{locales.map(l=><a lang={l} hreflang={l} href={altPath(Astro.url.pathname,l)} aria-current={lang===l?'true':undefined} title={{ko:'한국어',en:'English',ja:'日本語'}[l]}>{l.toUpperCase()}</a>)}</div>}<button id="theme" type="button" class="icon-button" aria-label={copy.theme} title={copy.theme}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" class="theme-sun" stroke-width="1.6"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg><svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20.5 15.1A8.9 8.9 0 0 1 8.9 3.5a9 9 0 1 0 11.6 11.6Z"/></svg></button><a class="github" href="https://github.com/fabric0de" aria-label={{ko:"GitHub 프로필",en:"GitHub profile",ja:"GitHub プロフィール"}[lang]}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.53 9.53 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.33 4.69-4.56 4.94.36.31.68.92.68 1.86v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg></a></div>
 </div></header>
+<script is:inline>
+ // Keep locale links on the same article even while the content module is loading.
+ (()=>{const current=new URL(location.href);if(!['/read/','/en/read/','/ja/read/','/read','/en/read','/ja/read'].includes(current.pathname))return;
+ const slug=current.searchParams.get('slug');if(!slug)return;
+ document.querySelectorAll('.lang-selector a').forEach(a=>{const l=a.getAttribute('hreflang');if(!['ko','en','ja'].includes(l))return;a.href=(l==='ko'?'':'/'+l)+'/read/?'+new URLSearchParams({slug});});})();
+</script>
 <main id="content" class="wrap"><slot/></main>
-<footer class="wrap footer"><div><div class="brand footer-brand"><a class="brand-home" href={localePath('/',lang)} aria-label={'fabric0de · '+copy.home}></a><span aria-hidden="true">fabric</span><button class="brand-secret" id="secret-open-footer" type="button" aria-haspopup="dialog" aria-controls="secret-space" aria-label={{ko:"숨겨진 공간 열기",en:"Open hidden space",ja:"隠しスペースを開く"}[lang]} title={{ko:"0",en:"0",ja:"0"}[lang]}>0</button><span aria-hidden="true">de<span class="accent">.</span></span></div><p>{copy.footer}</p></div><div class="footer-links"><a href="https://github.com/fabric0de">GitHub</a><a href={feedUrl(lang)}>RSS</a><a href={localePath('/about/',lang)}>{copy.about}</a></div><span class="copyright">© {copy.name}</span></footer>
-<SecretSpace lang={lang}/>
+<footer class="wrap footer"><div><a class="brand footer-brand" href={localePath('/',lang)} aria-label={'fabric0de · '+copy.home}>fabric<span class="brand-zero">0</span>de<span class="brand-dot">.</span></a><p>{copy.footer}</p></div><div class="footer-links"><a href="https://github.com/fabric0de">GitHub</a><a href={feedUrl(lang)}>RSS</a><a href={localePath('/about/',lang)}>{copy.about}</a><a href={localePath('/resume/',lang)}>{resumeLabels[lang].language}</a></div><span class="copyright">© {copy.name}</span></footer>
+</div>
 <script>
 const btn=document.getElementById('theme');
-function setTheme(){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('theme',next)}catch{}}
+function setTheme(){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;document.querySelector('meta[name=theme-color]')?.setAttribute('content',next==='dark'?'#191917':'#faf8f4');try{localStorage.setItem('theme',next)}catch{}}
 btn?.addEventListener('click',setTheme);
 </script>
 </body></html>

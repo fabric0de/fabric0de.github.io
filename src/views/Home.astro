@@ -1,24 +1,36 @@
 ---
+import {resumeLabels} from '../resume';
 import Layout from '../layouts/Layout.astro';import PostList from '../components/PostList.astro';import Contributions from '../components/Contributions.astro';
 import LivePosts from '../components/LivePosts.astro';import {liveJournal,feedUrl} from '../journal-config';
 import {listPosts,postUrl} from '../lib';import {t,localePath,type Locale} from '../i18n';
 const {lang='ko'}=Astro.props;const copy=t[lang as Locale];const posts=liveJournal?[]:await listPosts(lang);
 const featured=posts.find(p=>p.data.slug==='nestjs-mqtt-topic-boundaries');
 const featuredLabel={ko:'대표 기여 기록',en:'Selected contribution',ja:'ピックアップした貢献'}[lang as Locale];
-const journal={ko:'개발의 흔적을 모아 둔 로그북.',en:'A logbook of software, experiments, and open source.',ja:'ソフトウェアと実験、オープンソースの記録。'}[lang as Locale];
+const introLabels={ko:{overline:'작업 기록',desc:'백엔드 · 데이터 · 오픈소스',english:'JUNGHYEON KIM'},en:{overline:'Selected work',desc:'Backend · Data · Open Source',english:''},ja:{overline:'活動記録',desc:'バックエンド · データ · オープンソース',english:'JUNGHYEON KIM'}}[lang as Locale];
+const homeLabels={ko:{recent:'개발 기록',work:'오픈소스',more:'모든 글',moreOSS:'모든 기여'},en:{recent:'Writing',work:'Open source',more:'All posts',moreOSS:'All contributions'},ja:{recent:'開発記録',work:'オープンソース',more:'すべての記事',moreOSS:'活動を見る'}}[lang as Locale];
 ---
 <Layout>
-<section class="journal-intro">
-  <div class="intro-kicker">DEV LOGBOOK <span>EST. 2023</span></div>
-  <h1 class="cipher-target">{copy.name}<span class="intro-role">Software Engineer</span></h1>
-  <p class="intro-lede cipher-target">{journal}</p>
-  <p class="intro-copy cipher-target">{copy.intro}</p>
-  <div class="identity-links"><a href="https://github.com/fabric0de">GitHub</a><a href={localePath('/about/',lang)}>{copy.about}</a><a href={feedUrl(lang)}>RSS</a></div>
+<div class="home-index">
+<section class="home-intro">
+ <div class="intro-description">
+  <p class="index-overline">fabric0de / {introLabels.overline}</p>
+  <p class="intro-role">Software Engineer</p>
+  <h1>{copy.name}</h1>{introLabels.english&&<p class="english-name">{introLabels.english}</p>}
+  <p class="intro-copy">{resumeLabels[lang as Locale].lead}</p>
+  <p class="work-tags">{introLabels.desc}</p>
+  <div class="profile-links">
+   <a class="action action-primary" href={localePath('/resume/',lang)}>{resumeLabels[lang as Locale].language}<span aria-hidden="true">→</span></a>
+   <a class="action action-secondary" href="https://github.com/fabric0de">GitHub<span aria-hidden="true">↗</span></a>
+   <a class="action action-quiet" href={feedUrl(lang)}>RSS<span aria-hidden="true">↗</span></a>
+  </div>
+ </div>
 </section>
+<div class="home-content">
 {featured&&<section class="featured-note"><p class="featured-kicker">{featuredLabel} <span> / NESTJS · #18221</span></p><h2><a href={postUrl(featured.data.slug,featured.data.lang)}>{featured.data.title}</a></h2><p>{{ko:'두 가지 MQTT 토픽 매칭 경계와 19개의 회귀 테스트. 공개 PR을 바탕으로 정리한 기록.',en:'Two MQTT topic-matching boundaries, 19 regression cases, and the merged pull request.',ja:'MQTT トピックマッチングの2つの境界条件、19の回帰テスト、マージされた PR。'}[lang as Locale]} {lang!=='ko'&&<small>{copy.koreanOnly}</small>}</p></section>}
-<div class="log-columns">
-<section class="log-panel"><div class="section-head"><div><h2>{copy.writing}<span class="list-count" data-home-post-count={liveJournal||undefined}>{liveJournal?'':posts.length}</span></h2></div><a href={localePath('/writing/',lang)} class="text-link">{copy.allPosts}</a></div><p class="section-sub">{copy.archive}</p>{liveJournal?<LivePosts lang={lang}/>:<>{lang!=='ko'&&<p class="language-notice">{copy.languageNote}</p>}<PostList posts={posts.filter(p=>p.data.slug!==featured?.data.slug).slice(0,7)} lang={lang}/></>}</section>
-<section class="log-panel side-log"><div class="section-head"><div><h2>{copy.oss}</h2></div></div><p class="section-sub">{copy.ossIntro}</p><Contributions lang={lang}/><a href={localePath('/open-source/',lang)} class="text-link separate">{copy.moreOSS}</a></section>
+<div class="home-log">
+<section class="home-section"><div class="section-head"><div><h2>{homeLabels.recent}</h2></div><a href={localePath('/writing/',lang)} class="text-link">{homeLabels.more} <span aria-hidden="true">→</span></a></div><div class="section-content">{liveJournal?<LivePosts lang={lang}/>:<>{lang!=='ko'&&<p class="language-notice">{copy.languageNote}</p>}<PostList posts={posts.filter(p=>p.data.slug!==featured?.data.slug).slice(0,7)} lang={lang}/></>}</div></section>
+<section class="home-section home-oss"><div class="section-head"><div><h2>{homeLabels.work}</h2></div><a href={localePath('/open-source/',lang)} class="text-link">{homeLabels.moreOSS} <span aria-hidden="true">→</span></a></div><div class="section-content"><Contributions lang={lang}/></div></section>
 </div>
-
+</div>
+</div>
 </Layout>

@@ -1,0 +1,78 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { t, type Locale } from '../i18n';
+import { resumeLabels, resumeContent, resumeContributions } from '../resume';
+const { lang = 'ko' } = Astro.props as { lang?: Locale };
+const copy = resumeLabels[lang], content = resumeContent[lang];
+const profile = t[lang];
+const sections = [[copy.work,'experience'],[copy.selected,'selected-work'],[copy.oss,'open-source'],[copy.skills,'skills'],[copy.education,'education']];
+---
+<Layout title={copy.language} description={copy.intro} active="/resume/">
+  <article class="resume-page">
+    <header class="resume-header">
+      <div class="resume-kicker"><span>{copy.updated}</span></div>
+      <h1>{profile.name}</h1>
+      <p class="resume-role">Software Engineer <span> / </span> fabric0de</p>
+      <p class="resume-lead">{copy.lead}</p>
+      <p class="resume-summary">{copy.summary}</p>
+      <div class="resume-links"><button class="action action-primary" type="button" id="resume-print">{copy.print}<span aria-hidden="true">↓</span></button><a class="action action-secondary" href="https://github.com/fabric0de">GitHub <span aria-hidden="true">↗</span></a><a class="action action-secondary" href="https://www.linkedin.com/in/junghyeonkim/">LinkedIn <span aria-hidden="true">↗</span></a></div>
+    </header>
+    <nav class="resume-index" aria-label={copy.title}>{sections.map(([label,id])=><a href={'#'+id}>{label}</a>)}</nav>
+    <section id="experience" class="resume-section">
+      <h2>{copy.work}</h2>
+      {content.jobs.map((job,i)=><div class="resume-job"><p class="resume-date">{job.period}</p><div><h3>{job.name}</h3><p class="resume-job-role">{job.role}</p><p>{job.summary}</p>{job.details.length>0&&<><p class="resume-note">{copy.timelineNote}</p><ul class="resume-employers">{job.details.map(item=><li>{item}</li>)}</ul></>}<p class="resume-tech">{job.tech}</p></div></div>)}
+    </section>
+    <section id="selected-work" class="resume-section">
+      <h2>{copy.selected}</h2>
+      <div class="resume-cases">{content.cases.map((item,i)=><article class="resume-case"><div><h3>{item.name}</h3><p>{item.body}</p></div></article>)}</div>
+    </section>
+    <section id="open-source" class="resume-section">
+      <h2>{copy.oss}</h2>
+      {resumeContributions.map(item=><div class="resume-oss"><div><h3><a href={item.url}>{item.project} <span class="resume-pr">{item.pr} ↗</span></a></h3><p>{item.desc[lang]}</p></div><span class:list={['resume-status',item.state==='merged'&&'is-merged']}>{item.state==='merged'?copy.merged:copy.open}</span></div>)}
+    </section>
+    <section id="skills" class="resume-section">
+      <h2>{copy.skills}</h2>
+      <dl class="resume-skills"><div><dt>Backend</dt><dd>TypeScript · Node.js · NestJS · Java · Spring Framework</dd></div><div><dt>Data</dt><dd>PostgreSQL · MongoDB · Redis · Prisma · MyBatis</dd></div><div><dt>Operations</dt><dd>BullMQ · GCP · Docker · Sentry</dd></div><div><dt>Frontend</dt><dd>SvelteKit · JavaScript · JSP · Capacitor</dd></div></dl>
+    </section>
+    <section id="education" class="resume-section">
+      <h2>{copy.education}</h2>
+      <dl class="resume-education">{content.education.map(([school,detail])=><div><dt>{school}</dt><dd>{detail}</dd></div>)}</dl>
+    </section>
+  </article>
+</Layout>
+<script>document.getElementById('resume-print')?.addEventListener('click',()=>window.print());</script>
+<style>
+.resume-page{padding:54px 0 60px;font-size:15px;line-height:1.75}
+.resume-header{padding-bottom:27px}
+.resume-kicker{display:flex;gap:16px;justify-content:space-between;color:var(--muted);font:11px var(--mono);letter-spacing:.01em}
+.resume-header h1{font-size:var(--fs-display);font-weight:660;line-height:1.12;letter-spacing:-.055em;margin:16px 0 12px}
+.resume-role{color:var(--muted);font-size:15px;margin:0 0 25px}.resume-role span{color:var(--accent);margin:0 5px}
+.resume-lead{font-size:var(--fs-lead);line-height:1.5;letter-spacing:-.04em;font-weight:620;margin:0 0 10px;word-break:keep-all}
+.resume-summary{color:var(--muted);max-width:650px;margin:0}
+.resume-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:20px;font-size:13px}
+.resume-links button:not(.action){color:var(--accent);background:none;border:0;font:inherit;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.resume-links a:hover,.resume-index a:hover{color:var(--accent)}
+.resume-index{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0;padding:12px 0;border-block:1px solid var(--line);font-size:13px}
+.resume-section{padding-top:34px;scroll-margin-top:24px}
+.resume-section h2{font-size:var(--fs-section);letter-spacing:-.035em;display:flex;align-items:center;gap:10px;margin:0 0 17px}
+.resume-section h2 small{font:11px var(--mono);color:var(--accent)}
+.resume-job{display:grid;grid-template-columns:142px 1fr;gap:18px;padding:19px 0;border-top:1px solid var(--line)}
+.resume-job h3,.resume-case h3,.resume-oss h3{font-size:17px;line-height:1.5;margin:0 0 5px;letter-spacing:-.025em}
+.resume-date{font:12px/1.6 var(--mono);color:var(--muted);margin:2px 0}
+.resume-job p:not(.resume-date),.resume-case p,.resume-oss p{margin:5px 0}
+.resume-job-role,.resume-note,.resume-tech{color:var(--muted);font-size:13px}
+.resume-employers{margin:8px 0 10px;padding-left:17px;color:var(--muted);font-size:13px}
+.resume-tech{font:12px/1.6 var(--mono)}
+.resume-case{display:grid;grid-template-columns:1fr;gap:0;padding:15px 0;border-top:1px solid var(--line)}
+.resume-case-number{font:11px var(--mono);color:var(--muted);padding-top:6px}
+.resume-oss{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;padding:15px 0;border-top:1px solid var(--line)}
+.resume-pr{font:12px var(--mono);color:var(--accent);margin-left:3px}
+.resume-status{font:11px var(--mono);color:var(--muted);padding:4px 0}
+.resume-status.is-merged{color:var(--accent)}
+.resume-skills,.resume-education{margin:0}
+.resume-skills div,.resume-education div{display:grid;grid-template-columns:142px 1fr;gap:18px;border-top:1px solid var(--line);padding:12px 0}
+.resume-skills dt,.resume-education dt{font-weight:600}
+.resume-skills dd,.resume-education dd{margin:0;color:var(--muted)}
+@media(max-width:620px){.resume-page{padding:30px 0 45px}.resume-job,.resume-skills div,.resume-education div{grid-template-columns:1fr;gap:5px}.resume-section{padding-top:26px}.resume-index{gap:8px 16px;justify-content:flex-start}.resume-oss{grid-template-columns:1fr}.resume-status{justify-self:start}.resume-header h1{font-size:clamp(36px,8vw,46px)}}
+@media print{.resume-page{padding:0!important;font-size:10pt;line-height:1.5;color:#222}.resume-header{padding-bottom:10px}.resume-kicker,.resume-index,.resume-links button{display:none}.resume-header h1{font-size:28pt!important;margin:0 0 5px}.resume-lead{font-size:14pt}.resume-role{margin-bottom:9px}.resume-section{padding-top:12px}.resume-section h2{font-size:15pt;margin-bottom:5px;break-after:avoid}.resume-job,.resume-case,.resume-oss,.resume-skills div,.resume-education div{padding:5px 0;break-inside:avoid;grid-template-columns:122px 1fr;gap:10px}.resume-case{grid-template-columns:1fr}.resume-oss{grid-template-columns:1fr auto}.resume-job h3,.resume-case h3,.resume-oss h3{font-size:11pt}.resume-links{margin-top:7px}.resume-tech,.resume-date,.resume-note,.resume-employers{font-size:9pt}.resume-page :is(p,dd,dt,a,.resume-status){color:#333!important}}
+</style>

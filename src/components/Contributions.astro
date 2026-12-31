@@ -3,5 +3,5 @@ import {localizedContributions} from '../lib';
 const {lang='ko'}=Astro.props;const contributions=localizedContributions(lang);
 ---
 <div class="oss-list">
-{contributions.map(c=><article class="oss-row"><div class="oss-main cipher-target"><div class="oss-meta">{c.name} <span>·</span> {c.date}</div><h3><a href={c.url}>{c.title}</a></h3><p>{c.desc}</p></div><div class="oss-end"><span class="status">{c.status}</span><a class="pr" href={c.url}>PR {c.ref}</a></div></article>)}
+{contributions.map(c=><article class="oss-row"><div class="oss-main"><div class="oss-meta">{c.name} <span>·</span> {c.date}</div><h3><a href={c.url}>{c.title}</a></h3><p>{c.desc}</p></div><div class="oss-end"><span class:list={['status',/merged|released/i.test(c.status)&&'is-release']}>{c.status}</span><a class="pr" href={c.url}>PR {c.ref}</a></div></article>)}
 </div>

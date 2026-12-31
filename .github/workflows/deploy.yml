@@ -23,7 +23,6 @@ jobs:
       - name: Build static blog
         run: npm run build:pages
         env:
-          PUBLIC_LAB_ORIGIN: ${{ vars.PUBLIC_LAB_ORIGIN || 'https://fabric0de-blog.junghyeonkim-dev.workers.dev' }}
           PUBLIC_CONTENT_ORIGIN: ${{ vars.PUBLIC_CONTENT_ORIGIN || 'https://fabric0de-blog.junghyeonkim-dev.workers.dev' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
